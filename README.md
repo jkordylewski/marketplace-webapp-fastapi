@@ -4,17 +4,20 @@ Local marketplace app (Craigslist/Marketplace-style): post items, browse/search 
 
 ## Stack
 
-- **Backend**: FastAPI + SQLAlchemy 2.0 + Alembic, PostgreSQL
+- **Backend**: FastAPI + SQLAlchemy 2.0 + Alembic, PostgreSQL + PostGIS (geography search)
 - **Frontend**: Vite + React + TypeScript, React Router, Tailwind CSS
 
 ## Running locally
 
+Note: Postgres runs on host port **5433** (not 5432), since a native Postgres install may already be using 5432.
+
 ```bash
-# Postgres
+# Postgres (PostGIS-enabled)
 docker compose up -d
 
 # Backend (from backend/)
 uv sync
+uv run alembic upgrade head
 uv run uvicorn app.main:app --reload
 
 # Frontend (from frontend/)
