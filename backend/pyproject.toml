@@ -13,6 +13,7 @@ dependencies = [
     "passlib[bcrypt]>=1.9.6",
     "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",
+    "pydantic[email]>=2.14.4",
     "python-dotenv>=1.2.4",
     "python-jose[cryptography]>=3.5.0",
     "python-multipart>=0.0.37",

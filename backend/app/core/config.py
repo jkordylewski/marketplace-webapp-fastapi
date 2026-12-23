@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
     cors_origins: list[str] = ["http://localhost:5173"]
+    # False in dev (plain http://localhost); set true in production so the
+    # auth cookie is only ever sent over https.
+    cookie_secure: bool = False
 
 
 settings = Settings()
