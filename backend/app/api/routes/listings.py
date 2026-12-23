@@ -1,52 +1,17 @@
 from fastapi import APIRouter, HTTPException, Query, status
 from geoalchemy2.elements import WKTElement
-from geoalchemy2.shape import to_shape
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import joinedload, selectinload
 
 from app.api.deps import CurrentUser, DbSession
+from app.models.conversation import Conversation, Message
 from app.models.listing import Listing, ListingStatus
-from app.schemas.category import CategoryRead
-from app.schemas.listing import (
-    ListingCreate,
-    ListingImageRead,
-    ListingRead,
-    ListingUpdate,
-    SellerSummary,
-)
+from app.schemas.conversation import MessageCreate, MessageRead
+from app.schemas.listing import ListingCreate, ListingRead, ListingUpdate
 from app.schemas.pagination import Page
 from app.services.geocoding import GeocodingError, geocode_location
+from app.services.listing_presenter import LISTING_EAGER_LOAD, listing_to_read
 
 router = APIRouter(prefix="/listings", tags=["listings"])
-
-_EAGER_LOAD = (
-    joinedload(Listing.category),
-    joinedload(Listing.seller),
-    # selectinload (not joinedload) for the one-to-many images collection:
-    # joining it alongside a LIMIT/OFFSET on the parent query would make the
-    # page size apply to the joined row count instead of listing count.
-    selectinload(Listing.images),
-)
-
-
-def _listing_to_read(listing: Listing, distance_m: float | None = None) -> ListingRead:
-    point = to_shape(listing.location)
-    return ListingRead(
-        id=listing.id,
-        title=listing.title,
-        description=listing.description,
-        price=listing.price,
-        status=listing.status,
-        category=CategoryRead.model_validate(listing.category),
-        seller=SellerSummary.model_validate(listing.seller),
-        location_label=listing.location_label,
-        latitude=point.y,
-        longitude=point.x,
-        distance_km=(distance_m / 1000) if distance_m is not None else None,
-        images=[ListingImageRead.model_validate(img) for img in listing.images],
-        created_at=listing.created_at,
-        updated_at=listing.updated_at,
-    )
 
 
 @router.post("", response_model=ListingRead, status_code=status.HTTP_201_CREATED)
@@ -68,7 +33,7 @@ def create_listing(payload: ListingCreate, current_user: CurrentUser, db: DbSess
     db.add(listing)
     db.commit()
     db.refresh(listing, attribute_names=["category", "seller", "images"])
-    return _listing_to_read(listing)
+    return listing_to_read(listing)
 
 
 @router.get("", response_model=Page[ListingRead])
@@ -92,7 +57,7 @@ def browse_listings(
     total = db.scalar(select(func.count()).select_from(Listing).where(*filters)) or 0
 
     near_search = lat is not None and lng is not None
-    stmt = select(Listing).options(*_EAGER_LOAD).where(*filters)
+    stmt = select(Listing).options(*LISTING_EAGER_LOAD).where(*filters)
 
     if near_search:
         point = WKTElement(f"POINT({lng} {lat})", srid=4326)
@@ -109,10 +74,10 @@ def browse_listings(
 
     if near_search:
         rows = db.execute(stmt).all()
-        items = [_listing_to_read(row.Listing, row.distance_m) for row in rows]
+        items = [listing_to_read(row.Listing, row.distance_m) for row in rows]
     else:
         listings = db.scalars(stmt).all()
-        items = [_listing_to_read(listing) for listing in listings]
+        items = [listing_to_read(listing) for listing in listings]
 
     return Page(items=items, page=page, size=size, total=total)
 
@@ -129,19 +94,19 @@ def my_listings(
 
     stmt = (
         select(Listing)
-        .options(*_EAGER_LOAD)
+        .options(*LISTING_EAGER_LOAD)
         .where(*filters)
         .order_by(Listing.created_at.desc())
         .offset((page - 1) * size)
         .limit(size)
     )
     listings = db.scalars(stmt).all()
-    items = [_listing_to_read(listing) for listing in listings]
+    items = [listing_to_read(listing) for listing in listings]
     return Page(items=items, page=page, size=size, total=total)
 
 
 def _get_listing_or_404(listing_id: int, db: DbSession) -> Listing:
-    stmt = select(Listing).options(*_EAGER_LOAD).where(Listing.id == listing_id)
+    stmt = select(Listing).options(*LISTING_EAGER_LOAD).where(Listing.id == listing_id)
     listing = db.scalars(stmt).first()
     if listing is None or listing.status == ListingStatus.removed:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Listing not found")
@@ -151,7 +116,7 @@ def _get_listing_or_404(listing_id: int, db: DbSession) -> Listing:
 @router.get("/{listing_id}", response_model=ListingRead)
 def get_listing(listing_id: int, db: DbSession) -> ListingRead:
     listing = _get_listing_or_404(listing_id, db)
-    return _listing_to_read(listing)
+    return listing_to_read(listing)
 
 
 @router.patch("/{listing_id}", response_model=ListingRead)
@@ -168,7 +133,7 @@ def update_listing(
 
     db.commit()
     db.refresh(listing, attribute_names=["category", "seller", "images"])
-    return _listing_to_read(listing)
+    return listing_to_read(listing)
 
 
 @router.delete("/{listing_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -179,3 +144,40 @@ def remove_listing(listing_id: int, current_user: CurrentUser, db: DbSession) ->
 
     listing.status = ListingStatus.removed
     db.commit()
+
+
+@router.post(
+    "/{listing_id}/messages", response_model=MessageRead, status_code=status.HTTP_201_CREATED
+)
+def message_seller(
+    listing_id: int, payload: MessageCreate, current_user: CurrentUser, db: DbSession
+) -> Message:
+    """Buyer-facing: sends a message about a listing, creating the
+    (listing, buyer) conversation on first contact. Once a conversation
+    exists, further replies (from either party) go through
+    POST /api/conversations/{id}/messages instead -- a seller can have many
+    conversations on one listing, so "listing + current user" doesn't
+    uniquely identify one for them the way it does for the buyer.
+    """
+    listing = _get_listing_or_404(listing_id, db)
+    if listing.seller_id == current_user.id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Cannot message your own listing")
+
+    conversation = db.scalar(
+        select(Conversation).where(
+            Conversation.listing_id == listing.id,
+            Conversation.buyer_id == current_user.id,
+        )
+    )
+    if conversation is None:
+        conversation = Conversation(
+            listing_id=listing.id, buyer_id=current_user.id, seller_id=listing.seller_id
+        )
+        db.add(conversation)
+        db.flush()
+
+    message = Message(conversation_id=conversation.id, sender_id=current_user.id, body=payload.body)
+    db.add(message)
+    db.commit()
+    db.refresh(message)
+    return message
