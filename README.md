@@ -27,3 +27,12 @@ npm run dev
 
 Backend: http://localhost:8000 (docs at `/docs`)
 Frontend: http://localhost:5173
+
+## Testing
+
+```bash
+# from backend/ -- requires Postgres running (docker compose up -d)
+uv run pytest
+```
+
+Tests run against a separate `marketplace_test` database (auto-created, migrated automatically), never the dev database. Each test runs in its own transaction that's rolled back afterward, so the test DB stays empty between runs.
