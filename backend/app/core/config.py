@@ -23,5 +23,10 @@ class Settings(BaseSettings):
     # endpoint used to upload/delete, which is derived from the account id.
     r2_public_url: str = ""
 
+    # Sentry (error tracking). Blank DSN disables it entirely -- fine for
+    # local dev and required for tests, which shouldn't report anywhere.
+    sentry_dsn: str = ""
+    environment: str = "development"
+
 
 settings = Settings()
