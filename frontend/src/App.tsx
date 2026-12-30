@@ -2,6 +2,8 @@ import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import RequireAuth from './components/RequireAuth'
 import BrowsePage from './pages/BrowsePage'
+import ConversationsPage from './pages/ConversationsPage'
+import ConversationThreadPage from './pages/ConversationThreadPage'
 import FavoritesPage from './pages/FavoritesPage'
 import ListingDetailPage from './pages/ListingDetailPage'
 import LoginPage from './pages/LoginPage'
@@ -21,6 +23,8 @@ function App() {
           <Route path="/listings/new" element={<PostItemPage />} />
           <Route path="/listings/mine" element={<MyListingsPage />} />
           <Route path="/favorites" element={<FavoritesPage />} />
+          <Route path="/messages" element={<ConversationsPage />} />
+          <Route path="/messages/:id" element={<ConversationThreadPage />} />
         </Route>
 
         {/* Declared after /listings/new: React Router v6 ranks static

@@ -59,3 +59,28 @@ export interface Message {
   created_at: string
   read_at: string | null
 }
+
+export interface ConversationListingSummary {
+  id: number
+  title: string
+  price: string
+  location_label: string
+}
+
+export interface ConversationSummary {
+  id: number
+  listing: ConversationListingSummary
+  other_party: SellerSummary
+  last_message: Message | null
+  unread_count: number
+  created_at: string
+}
+
+export interface ConversationDetail {
+  id: number
+  listing: ConversationListingSummary
+  buyer: SellerSummary
+  seller: SellerSummary
+  messages: Message[]
+  created_at: string
+}
