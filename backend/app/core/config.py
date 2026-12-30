@@ -13,5 +13,15 @@ class Settings(BaseSettings):
     # auth cookie is only ever sent over https.
     cookie_secure: bool = False
 
+    # Cloudflare R2 (S3-compatible object storage) for listing images.
+    r2_account_id: str = ""
+    r2_access_key_id: str = ""
+    r2_secret_access_key: str = ""
+    r2_bucket_name: str = ""
+    # Base URL images are served from -- the bucket's r2.dev subdomain in
+    # dev, or a custom domain in production. Not the same as the S3 API
+    # endpoint used to upload/delete, which is derived from the account id.
+    r2_public_url: str = ""
+
 
 settings = Settings()

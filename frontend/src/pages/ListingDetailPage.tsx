@@ -1,9 +1,20 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useCurrentUser } from '../hooks/useAuth'
 import { useAddFavorite, useIsFavorited, useRemoveFavorite } from '../hooks/useFavorites'
-import { useDeleteListing, useListing, useUpdateListing } from '../hooks/useListings'
+import {
+  useDeleteListing,
+  useDeleteListingImage,
+  useListing,
+  useUpdateListing,
+  useUploadListingImage,
+} from '../hooks/useListings'
 import { useMessageSeller } from '../hooks/useMessages'
+import { ApiError } from '../lib/api'
+
+// Must match MAX_IMAGES_PER_LISTING in app/api/routes/listings.py -- there's
+// no shared schema between frontend and backend to derive this from.
+const MAX_IMAGES_PER_LISTING = 8
 
 function ListingDetailPage() {
   const { id } = useParams()
@@ -22,6 +33,11 @@ function ListingDetailPage() {
 
   const messageSeller = useMessageSeller(listingId)
   const [messageBody, setMessageBody] = useState('')
+
+  const uploadImage = useUploadListingImage(listingId)
+  const deleteImage = useDeleteListingImage(listingId)
+  const [uploadError, setUploadError] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   if (isLoading) return <p className="text-gray-500">Loading...</p>
   if (isError || !listing) return <p className="text-red-600">Listing not found.</p>
@@ -55,10 +71,24 @@ function ListingDetailPage() {
     })
   }
 
+  function handleFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploadError(null)
+    uploadImage.mutate(file, {
+      onError: (err) => setUploadError(err instanceof ApiError ? String(err.detail) : 'Upload failed'),
+    })
+    e.target.value = ''
+  }
+
+  function handleDeleteImage(imageId: number) {
+    deleteImage.mutate(imageId)
+  }
+
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
       <div className="lg:col-span-2">
-        <div className="mb-4 flex aspect-video items-center justify-center rounded bg-gray-100 text-gray-400">
+        <div className="mb-2 flex aspect-video items-center justify-center rounded bg-gray-100 text-gray-400">
           {listing.images[0] ? (
             <img
               src={listing.images[0].url}
@@ -69,6 +99,31 @@ function ListingDetailPage() {
             'No image'
           )}
         </div>
+
+        {listing.images.length > 0 && (
+          <div className="mb-4 flex gap-2 overflow-x-auto">
+            {listing.images.map((image) => (
+              <div key={image.id} className="relative shrink-0">
+                <img
+                  src={image.url}
+                  alt=""
+                  className="h-16 w-16 rounded border border-gray-200 object-cover"
+                />
+                {isOwner && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteImage(image.id)}
+                    disabled={deleteImage.isPending}
+                    className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-white text-xs text-gray-600 shadow hover:text-red-600"
+                    aria-label="Delete photo"
+                  >
+                    &times;
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
 
         <h1 className="text-2xl font-semibold text-gray-900">{listing.title}</h1>
         <div className="mt-1 flex items-center gap-2">
@@ -103,6 +158,26 @@ function ListingDetailPage() {
         {isOwner && (
           <div className="flex flex-col gap-2 rounded border border-gray-200 p-3">
             <p className="text-sm font-medium text-gray-700">Manage your listing</p>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleFileSelected}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploadImage.isPending || listing.images.length >= MAX_IMAGES_PER_LISTING}
+              className="rounded border border-gray-300 px-3 py-2 text-sm disabled:opacity-50"
+            >
+              {uploadImage.isPending
+                ? 'Uploading...'
+                : listing.images.length >= MAX_IMAGES_PER_LISTING
+                  ? `Photo limit reached (${MAX_IMAGES_PER_LISTING})`
+                  : 'Add photo'}
+            </button>
+            {uploadError && <p className="text-sm text-red-600">{uploadError}</p>}
             {listing.status === 'active' && (
               <button
                 type="button"

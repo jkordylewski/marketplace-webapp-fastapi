@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
-import type { Listing, ListingStatus, Page } from '../types/api'
+import type { Listing, ListingImage, ListingStatus, Page } from '../types/api'
 
 export interface ListingCreatePayload {
   title: string
@@ -54,6 +54,26 @@ export function useDeleteListing(id: number) {
     mutationFn: () => api.delete<void>(`/listings/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['listings'] })
+    },
+  })
+}
+
+export function useUploadListingImage(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (file: File) => api.upload<ListingImage>(`/listings/${id}/images`, file),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['listing', id] })
+    },
+  })
+}
+
+export function useDeleteListingImage(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (imageId: number) => api.delete<void>(`/listings/${id}/images/${imageId}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['listing', id] })
     },
   })
 }

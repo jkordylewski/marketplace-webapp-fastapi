@@ -118,3 +118,31 @@ def mock_geocoding(monkeypatch):
         return 30.2672, -97.7431
 
     monkeypatch.setattr("app.api.routes.listings.geocode_location", fake_geocode)
+
+
+@pytest.fixture(autouse=True)
+def mock_storage(monkeypatch):
+    """No test should hit the real R2 bucket -- network, credentials, and
+    not the thing under test. Fakes upload with a deterministic URL and
+    makes delete a no-op, while still exercising the real validation logic
+    in app.services.storage (content type, size limit).
+    """
+
+    def fake_upload(listing_id: int, content_type: str, data: bytes) -> str:
+        from app.services.storage import (
+            ALLOWED_CONTENT_TYPES,
+            MAX_IMAGE_BYTES,
+            UnsupportedImageError,
+        )
+
+        if content_type not in ALLOWED_CONTENT_TYPES:
+            raise UnsupportedImageError(f"Unsupported image type: {content_type}")
+        if len(data) > MAX_IMAGE_BYTES:
+            raise UnsupportedImageError("Image exceeds the 5MB size limit")
+        return f"https://fake-bucket.example.com/listings/{listing_id}/test.jpg"
+
+    def fake_delete(_url: str) -> None:
+        pass
+
+    monkeypatch.setattr("app.api.routes.listings.upload_listing_image", fake_upload)
+    monkeypatch.setattr("app.api.routes.listings.delete_image_from_storage", fake_delete)

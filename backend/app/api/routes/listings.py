@@ -1,17 +1,21 @@
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, File, HTTPException, Query, UploadFile, status
 from geoalchemy2.elements import WKTElement
 from sqlalchemy import func, or_, select
 
 from app.api.deps import CurrentUser, DbSession
 from app.models.conversation import Conversation, Message
-from app.models.listing import Listing, ListingStatus
+from app.models.listing import Listing, ListingImage, ListingStatus
 from app.schemas.conversation import MessageCreate, MessageRead
-from app.schemas.listing import ListingCreate, ListingRead, ListingUpdate
+from app.schemas.listing import ListingCreate, ListingImageRead, ListingRead, ListingUpdate
 from app.schemas.pagination import Page
 from app.services.geocoding import GeocodingError, geocode_location
 from app.services.listing_presenter import LISTING_EAGER_LOAD, listing_to_read
+from app.services.storage import UnsupportedImageError, upload_listing_image
+from app.services.storage import delete_listing_image as delete_image_from_storage
 
 router = APIRouter(prefix="/listings", tags=["listings"])
+
+MAX_IMAGES_PER_LISTING = 8
 
 
 @router.post("", response_model=ListingRead, status_code=status.HTTP_201_CREATED)
@@ -19,7 +23,7 @@ def create_listing(payload: ListingCreate, current_user: CurrentUser, db: DbSess
     try:
         lat, lng = geocode_location(payload.location_label)
     except GeocodingError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 
     listing = Listing(
         seller_id=current_user.id,
@@ -143,6 +147,54 @@ def remove_listing(listing_id: int, current_user: CurrentUser, db: DbSession) ->
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not your listing")
 
     listing.status = ListingStatus.removed
+    db.commit()
+
+
+@router.post(
+    "/{listing_id}/images", response_model=ListingImageRead, status_code=status.HTTP_201_CREATED
+)
+def add_listing_image(
+    listing_id: int,
+    current_user: CurrentUser,
+    db: DbSession,
+    file: UploadFile = File(...),
+) -> ListingImage:
+    listing = _get_listing_or_404(listing_id, db)
+    if listing.seller_id != current_user.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not your listing")
+    if len(listing.images) >= MAX_IMAGES_PER_LISTING:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            f"A listing can have at most {MAX_IMAGES_PER_LISTING} images",
+        )
+
+    data = file.file.read()
+    try:
+        url = upload_listing_image(listing.id, file.content_type or "", data)
+    except UnsupportedImageError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+    image = ListingImage(listing_id=listing.id, url=url, position=len(listing.images))
+    db.add(image)
+    db.commit()
+    db.refresh(image)
+    return image
+
+
+@router.delete("/{listing_id}/images/{image_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_listing_image(
+    listing_id: int, image_id: int, current_user: CurrentUser, db: DbSession
+) -> None:
+    listing = _get_listing_or_404(listing_id, db)
+    if listing.seller_id != current_user.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not your listing")
+
+    image = next((img for img in listing.images if img.id == image_id), None)
+    if image is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Image not found")
+
+    delete_image_from_storage(image.url)
+    db.delete(image)
     db.commit()
 
 
