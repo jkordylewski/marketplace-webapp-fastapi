@@ -17,6 +17,12 @@ ADMIN_DATABASE_URL = f"{_base_url}/postgres"
 # one used for manual dev/curl testing.
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 
+# Same reasoning as DATABASE_URL above: force this blank regardless of what's
+# in .env, so app.main's `if settings.sentry_dsn` skips sentry_sdk.init()
+# entirely. Without this, every test run would send real error/performance
+# events to Sentry once a real SENTRY_DSN is configured for local dev.
+os.environ["SENTRY_DSN"] = ""
+
 import psycopg  # noqa: E402
 import pytest  # noqa: E402
 from alembic.config import Config  # noqa: E402

@@ -14,9 +14,12 @@ if settings.sentry_dsn:
         # 0.1) before any real production traffic -- 100% tracing on a busy
         # API gets expensive fast.
         traces_sample_rate=1.0,
-        # Off by default: don't send request/user PII (emails, cookies,
-        # IPs) to Sentry unless explicitly opted into later.
-        send_default_pii=False,
+        # sentry-sdk 3.x replaced the old `send_default_pii: bool` with this
+        # structured option -- and its own default actually collects user
+        # info (e.g. request IP), the opposite of the old SDK's default.
+        # Explicitly disabling it here preserves the original intent: don't
+        # send PII to Sentry unless opted into later.
+        data_collection={"user_info": False, "http_bodies": []},
     )
 
 app = FastAPI(title="Marketplace API")
