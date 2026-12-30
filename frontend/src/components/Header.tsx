@@ -1,5 +1,9 @@
-import { Link } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import { useCurrentUser, useLogout } from '../hooks/useAuth'
+
+function navLinkClass({ isActive }: { isActive: boolean }) {
+  return isActive ? 'font-medium text-black' : 'text-gray-700 hover:text-black'
+}
 
 function Header() {
   const { data: user } = useCurrentUser()
@@ -8,24 +12,24 @@ function Header() {
   return (
     <header className="border-b border-gray-200 bg-white">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-        <Link to="/" className="text-lg font-semibold text-gray-900">
+        <NavLink to="/" end className="text-lg font-semibold text-gray-900">
           Marketplace
-        </Link>
+        </NavLink>
         <nav className="flex items-center gap-4 text-sm text-gray-700">
           {user ? (
             <>
-              <Link to="/listings/new" className="hover:text-black">
+              <NavLink to="/listings/new" className={navLinkClass}>
                 Post Item
-              </Link>
-              <Link to="/favorites" className="hover:text-black">
+              </NavLink>
+              <NavLink to="/favorites" className={navLinkClass}>
                 Favorites
-              </Link>
-              <Link to="/messages" className="hover:text-black">
+              </NavLink>
+              <NavLink to="/messages" className={navLinkClass}>
                 Messages
-              </Link>
-              <Link to="/listings/mine" className="hover:text-black">
+              </NavLink>
+              <NavLink to="/listings/mine" className={navLinkClass}>
                 My Listings
-              </Link>
+              </NavLink>
               <span className="text-gray-400">{user.display_name}</span>
               <button
                 type="button"
@@ -37,12 +41,12 @@ function Header() {
             </>
           ) : (
             <>
-              <Link to="/login" className="hover:text-black">
+              <NavLink to="/login" className={navLinkClass}>
                 Log in
-              </Link>
-              <Link to="/register" className="hover:text-black">
+              </NavLink>
+              <NavLink to="/register" className={navLinkClass}>
                 Register
-              </Link>
+              </NavLink>
             </>
           )}
         </nav>
