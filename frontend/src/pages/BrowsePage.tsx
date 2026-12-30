@@ -1,17 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import ListingCard from '../components/ListingCard'
+import { useCategories } from '../hooks/useCategories'
 import { api } from '../lib/api'
-import type { Category, Listing, Page } from '../types/api'
+import type { Listing, Page } from '../types/api'
 
 const PAGE_SIZE = 20
-
-function useCategories() {
-  return useQuery<Category[]>({
-    queryKey: ['categories'],
-    queryFn: () => api.get<Category[]>('/categories'),
-  })
-}
 
 function BrowsePage() {
   const [categoryId, setCategoryId] = useState('')

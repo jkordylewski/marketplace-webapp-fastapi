@@ -2,10 +2,28 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import type { Listing, ListingStatus } from '../types/api'
 
+export interface ListingCreatePayload {
+  title: string
+  description: string
+  price: string
+  category_id: number
+  location_label: string
+}
+
 export function useListing(id: number) {
   return useQuery<Listing>({
     queryKey: ['listing', id],
     queryFn: () => api.get<Listing>(`/listings/${id}`),
+  })
+}
+
+export function useCreateListing() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: ListingCreatePayload) => api.post<Listing>('/listings', payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['listings'] })
+    },
   })
 }
 
