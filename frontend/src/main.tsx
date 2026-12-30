@@ -14,8 +14,14 @@ if (sentryDsn) {
     // A DSN only grants permission to send events to this project, not to
     // read anything back -- it's meant to ship inside public JS bundles,
     // unlike a real API key or secret.
-    integrations: [Sentry.browserTracingIntegration()],
-    tracesSampleRate: 1.0,
+    // Mirrors the backend's choice: 100% locally, a low rate once
+    // "production" is real. Also mirrors its WARNING+-only logging --
+    // captures console.error/warn as Sentry logs, not routine console.log.
+    integrations: [
+      Sentry.browserTracingIntegration(),
+      Sentry.consoleLoggingIntegration({ levels: ['error', 'warn'] }),
+    ],
+    tracesSampleRate: import.meta.env.MODE === 'production' ? 0.1 : 1.0,
   })
 }
 
