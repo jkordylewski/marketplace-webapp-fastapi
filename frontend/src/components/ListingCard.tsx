@@ -20,7 +20,14 @@ function ListingCard({ listing }: { listing: Listing }) {
           'No image'
         )}
       </div>
-      <p className="font-semibold text-gray-900">${listing.price}</p>
+      <div className="flex items-center gap-2">
+        <p className="font-semibold text-gray-900">${listing.price}</p>
+        {listing.status !== 'active' && (
+          <span className="rounded bg-gray-200 px-1.5 py-0.5 text-[10px] uppercase text-gray-600">
+            {listing.status}
+          </span>
+        )}
+      </div>
       <p className="truncate text-sm text-gray-800">{listing.title}</p>
       <p className="text-xs text-gray-500">
         {listing.location_label}

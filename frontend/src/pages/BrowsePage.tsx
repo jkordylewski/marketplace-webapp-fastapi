@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import ListingCard from '../components/ListingCard'
+import Pagination from '../components/Pagination'
 import { useCategories } from '../hooks/useCategories'
 import { api } from '../lib/api'
 import type { Listing, Page } from '../types/api'
@@ -68,29 +69,7 @@ function BrowsePage() {
         ))}
       </div>
 
-      {data && data.total > data.size && (
-        <div className="mt-6 flex items-center justify-center gap-4">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((p) => p - 1)}
-            className="rounded border border-gray-300 px-3 py-1 text-sm disabled:opacity-40"
-          >
-            Previous
-          </button>
-          <span className="text-sm text-gray-600">
-            Page {data.page} of {totalPages}
-          </span>
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => setPage((p) => p + 1)}
-            className="rounded border border-gray-300 px-3 py-1 text-sm disabled:opacity-40"
-          >
-            Next
-          </button>
-        </div>
-      )}
+      <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
     </div>
   )
 }

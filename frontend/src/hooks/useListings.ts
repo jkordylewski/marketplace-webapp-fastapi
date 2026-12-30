@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
-import type { Listing, ListingStatus } from '../types/api'
+import type { Listing, ListingStatus, Page } from '../types/api'
 
 export interface ListingCreatePayload {
   title: string
@@ -14,6 +14,16 @@ export function useListing(id: number) {
   return useQuery<Listing>({
     queryKey: ['listing', id],
     queryFn: () => api.get<Listing>(`/listings/${id}`),
+  })
+}
+
+const MY_LISTINGS_PAGE_SIZE = 20
+
+export function useMyListings(page: number) {
+  return useQuery<Page<Listing>>({
+    queryKey: ['listings', 'mine', page],
+    queryFn: () =>
+      api.get<Page<Listing>>(`/listings/mine?page=${page}&size=${MY_LISTINGS_PAGE_SIZE}`),
   })
 }
 
