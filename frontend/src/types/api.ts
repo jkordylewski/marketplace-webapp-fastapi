@@ -50,3 +50,12 @@ export interface User {
   display_name: string
   created_at: string
 }
+
+export interface Message {
+  id: number
+  conversation_id: number
+  sender_id: number
+  body: string
+  created_at: string
+  read_at: string | null
+}
