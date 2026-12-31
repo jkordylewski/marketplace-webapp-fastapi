@@ -1,0 +1,17 @@
+:8080
+
+encode gzip
+
+# Same-origin proxy to the backend over Fly's private network -- mirrors
+# the Vite dev proxy ("/api" -> localhost:8000), so the browser never sees
+# a cross-origin request and the httpOnly/SameSite=Lax auth cookie just
+# works, unchanged from dev.
+handle /api/* {
+	reverse_proxy {$BACKEND_INTERNAL_ADDR}
+}
+
+handle {
+	root * /srv
+	try_files {path} /index.html
+	file_server
+}
