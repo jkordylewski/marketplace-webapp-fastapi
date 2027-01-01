@@ -2,12 +2,22 @@
 
 encode gzip
 
-# Same-origin proxy to the backend over Fly's private network -- mirrors
-# the Vite dev proxy ("/api" -> localhost:8000), so the browser never sees
-# a cross-origin request and the httpOnly/SameSite=Lax auth cookie just
-# works, unchanged from dev.
+# Same-origin proxy to the backend -- mirrors the Vite dev proxy ("/api" ->
+# localhost:8000), so the browser never sees a cross-origin request and the
+# httpOnly/SameSite=Lax auth cookie just works, unchanged from dev.
+#
+# Goes out to the backend's public HTTPS hostname rather than a private Fly
+# network address: a direct connection to the Machine's private IP (.internal)
+# was refused, and a Flycast address got reset before ever reaching the app.
+# The public route is the one actually confirmed to work, and a server-to-
+# server hop over the public internet is a fine tradeoff for a small app.
 handle /api/* {
-	reverse_proxy {$BACKEND_INTERNAL_ADDR}
+	reverse_proxy https://{$BACKEND_PUBLIC_HOST} {
+		header_up Host {$BACKEND_PUBLIC_HOST}
+		transport http {
+			tls
+		}
+	}
 }
 
 handle {

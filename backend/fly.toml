@@ -1,0 +1,25 @@
+app = "jk-marketplace-api"
+primary_region = "iad"
+
+[build]
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  # Must stay >=1: the frontend reaches this app over Fly's private network
+  # (app.internal), which bypasses fly-proxy entirely -- so unlike public
+  # traffic, an internal call can't auto-wake a stopped machine.
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "10s"
+    method = "GET"
+    path = "/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

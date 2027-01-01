@@ -25,4 +25,10 @@ EXPOSE 8000
 # Migrate then serve. Fly runs one instance of the release command's worth
 # of risk on every deploy, so this keeps schema and app version in lockstep
 # without a separate release-command step to maintain.
+#
+# --host 0.0.0.0, not the IPv6 wildcard: this guest's network stack turned
+# out to be IPv4-only end to end (confirmed by testing inside the Machine),
+# despite Fly's private network addresses looking like IPv6. The frontend
+# reaches this app via its public fly-proxy route (flycast), not a direct
+# connection to this bind address, so this doesn't need to change for that.
 CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
